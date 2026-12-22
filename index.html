@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<!-- © 2026 Joel Garland / Xgo — All rights reserved. Do not copy, redistribute or use commercially without permission. -->
+<html lang="en-AU">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Xgo Linux Package Checker — v1000.0</title>
+<meta name="description" content="Original defensive Linux package checker by Xgo. Simulated apt log, demo package search, safe-update checklist, sources safety explainer. Educational demo only — no real downloads, no shell, no network.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0a0f0a;--panel:#101810;--panel2:#162116;--line:#2a3d2a;--accent:#2ee66b;--accent2:#7dff9e;--text:#e8f0e8;--muted:#9ab09a;--amber:#ffb020;--red:#ff5a5a;--cyan:#35d3ff;--fs:15px}
+body{background:var(--bg);color:var(--text);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:var(--fs);line-height:1.55;padding-left:64px}
+.wrap{max-width:760px;margin:0 auto;padding:0 14px 30px}
+header{padding:22px 0 8px;text-align:center}
+.logo{font-size:clamp(22px,7vw,40px);font-weight:800;letter-spacing:1px;color:var(--accent);text-shadow:0 0 18px rgba(46,230,107,.35)}
+.logo span{color:var(--text)}
+.tag{color:var(--muted);font-size:13px;margin-top:4px}
+.badge{display:inline-block;margin-top:10px;padding:3px 12px;border:1px solid var(--accent);color:var(--accent2);border-radius:999px;font-size:12px;letter-spacing:1px}
+.rail{position:fixed;left:0;top:0;bottom:0;width:56px;background:#070a07;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0;overflow-y:auto;z-index:10}
+.rail button{width:44px;height:44px;flex:0 0 auto;border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:12px;font-size:19px;cursor:pointer}
+.rail button.on{border-color:var(--accent);color:var(--accent2);background:var(--panel2)}
+.page{display:none}.page.on{display:block}
+.term{background:#040604;border:1px solid var(--line);border-radius:12px;padding:14px;margin:16px 0;font-size:12.5px;overflow-x:auto;white-space:pre-wrap;word-break:break-word;min-height:180px;max-height:340px;overflow-y:auto}
+.term .p{color:var(--accent)} .term .c{color:var(--cyan)} .term .a{color:var(--amber)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+.card h2{font-size:18px;color:var(--accent2);margin-bottom:6px}
+.card h3{font-size:15px;margin:16px 0 4px;color:var(--cyan)}
+.card p,.card li{color:#d6e4d6}
+ul,ol{padding-left:20px;margin:8px 0}li{margin:6px 0}
+.muted{color:var(--muted);font-size:13px}
+.warn{border-left:4px solid var(--amber);background:rgba(255,176,32,.08);padding:10px 12px;border-radius:8px;margin:12px 0}
+.good{border-left:4px solid var(--accent);background:rgba(46,230,107,.08);padding:10px 12px;border-radius:8px;margin:12px 0}
+.bad{border-left:4px solid var(--red);background:rgba(255,90,90,.08);padding:10px 12px;border-radius:8px;margin:12px 0}
+.btn{display:inline-block;background:var(--accent);color:#041004;border:0;border-radius:10px;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer;margin:6px 6px 6px 0}
+.btn.ghost{background:transparent;color:var(--accent2);border:1px solid var(--accent)}
+input[type=text],select{width:100%;background:#040604;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px;font:inherit;margin:8px 0}
+.pkg{display:block;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px;margin:8px 0;cursor:pointer;font:inherit}
+.pkg b{color:var(--accent2)} .pkg small{color:var(--muted);display:block}
+.check{display:flex;gap:12px;align-items:flex-start;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;cursor:pointer;width:100%;text-align:left;color:var(--text);font:inherit}
+.check input{width:22px;height:22px;accent-color:var(--accent);flex:0 0 auto;margin-top:2px}
+.check b{display:block}.check small{color:var(--muted)}
+.check.done{border-color:var(--accent)}.check.done b{color:var(--accent2)}
+.score{font-size:40px;font-weight:800;color:var(--accent2)}
+.bar{height:12px;background:#040604;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+.opt{display:block;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px;margin:8px 0;cursor:pointer;font:inherit}
+.opt.right{border-color:var(--accent);color:var(--accent2)} .opt.wrong{border-color:var(--red);color:var(--red)}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:24px 0}
+@media print{.rail,.btn{display:none}body{padding-left:0}.page{display:block}}
+</style>
+</head>
+<body>
+<nav class="rail" id="rail" aria-label="Pages"></nav>
+<div class="wrap">
+<header>
+<div class="logo">XGO <span>LINUX PACKAGE CHECKER</span></div>
+<div class="tag">Understand apt updates safely — before you ever run them for real.</div>
+<div class="badge">v1000.0 · DEMO · NO REAL DOWNLOADS</div>
+</header>
+
+<section class="page" data-title="Home" data-icon="⌂">
+<div class="card"><h2>What is this?</h2>
+<p>Inspired by a Kali Linux terminal downloading <b>python3</b> packages with apt. This Xgo version is <b>defensive and educational only</b>: it simulates that log so you can learn what each line means, check packages, and update safely.</p>
+<div class="warn"><b>Honest demo limits:</b> no real downloads, no shell commands, no network calls, no system access. Every package and log line here is demo data, labelled as such.</div>
+<button class="btn" onclick="go(1)">▶ Run simulated apt log</button>
+<button class="btn ghost" onclick="go(2)">Search demo packages</button></div>
+<div class="card"><h2>Stay safe with packages</h2><ul>
+<li>Only install from your distro's <b>official repositories</b>.</li>
+<li>Let apt verify <b>signatures</b> — never ignore signature errors.</li>
+<li>Read what will be installed/removed before confirming.</li>
+<li>Back up / snapshot before big upgrades.</li></ul></div>
+</section>
+
+<section class="page" data-title="Apt Log" data-icon="▸">
+<div class="card"><h2>Simulated apt download log</h2>
+<p class="muted">Demo only — this looks like your screenshot, but nothing is downloading.</p>
+<div class="term" id="term"><span class="p">user@linux:~/Desktop/NewTools$</span> <span class="c"># press Run — simulated, demo data</span></div>
+<button class="btn" id="runBtn" onclick="runLog()">▶ Run simulation</button>
+<button class="btn ghost" onclick="clearLog()">Clear</button>
+<div class="bar"><i id="logBar"></i></div><p class="muted" id="logStatus">Ready.</p></div>
+<div class="card"><h2>Reading a log line</h2>
+<p><span class="muted">Get:12 http://…/kali kali-rolling/main amd64 python3-typer all 0.20.0-1 [38.7 kB]</span></p><ul>
+<li><b>Get:12</b> — download number in this run.</li>
+<li><b>URL</b> — the mirror it came from. Check it's an official one.</li>
+<li><b>kali-rolling/main</b> — release / component.</li>
+<li><b>amd64 / all</b> — architecture.</li>
+<li><b>python3-typer 0.20.0-1 [38.7 kB]</b> — package, version, size.</li></ul></div>
+</section>
+
+<section class="page" data-title="Packages" data-icon="▦">
+<div class="card"><h2>Demo package search</h2>
+<input type="text" id="q" placeholder="Search demo packages… e.g. python3" oninput="renderPkgs()">
+<select id="cat" onchange="renderPkgs()"><option value="">All categories</option><option>Python</option><option>Security (defensive)</option><option>System</option><option>Network (defensive)</option></select>
+<p class="muted" id="pkgCount"></p><div id="pkgList"></div></div>
+<div class="card" id="pkgDetail"><h2>Package detail</h2><p class="muted">Tap a package above.</p></div>
+</section>
+
+<section class="page" data-title="Checklist" data-icon="✓">
+<div class="card"><h2>Safe-update checklist</h2>
+<div class="score" id="score">0%</div><div class="bar"><i id="scoreBar"></i></div>
+<p id="scoreMsg" class="muted">Tick what you already do.</p><div id="checks"></div>
+<button class="btn ghost" onclick="resetChecks()">Reset checklist</button></div>
+</section>
+
+<section class="page" data-title="Sources" data-icon="⚿">
+<div class="card"><h2>sources.list safety</h2>
+<p>Your package sources decide <b>who can give your system software</b>. Treat them like house keys.</p>
+<h3>Good signs</h3><ul><li>Official distro mirrors only (e.g. kali.download / http.kali.org for Kali).</li>
+<li>One release line matching your installed release.</li><li>Signature verification on — apt checks packages are signed by the distro key.</li></ul>
+<h3>Red flags</h3><div class="bad">Random blog/YouTube “add this repo” lines, mixing releases (e.g. adding another distro's repos), <b>[trusted=yes]</b> / allowing unauthenticated packages, or ignoring “signature verification failed” errors. Stop and check official docs.</div>
+<h3>Before adding any source</h3><ol><li>Find it on the distro's official site.</li><li>Check the signing key fingerprint there.</li><li>Back up your sources file first.</li><li>Update, then read the install list carefully.</li></ol></div>
+</section>
+
+<section class="page" data-title="Quiz" data-icon="?">
+<div class="card"><h2>Quick quiz</h2><p class="muted" id="quizScore">Score: 0 / 5</p><div id="quiz"></div>
+<button class="btn ghost" onclick="resetQuiz()">Reset quiz</button></div>
+</section>
+
+<section class="page" data-title="Report" data-icon="⎙">
+<div class="card"><h2>Printable report</h2><div id="report"></div>
+<button class="btn" onclick="buildReport()">Build report</button>
+<button class="btn ghost" onclick="window.print()">Print / save PDF</button></div>
+</section>
+
+<section class="page" data-title="Settings" data-icon="⚙">
+<div class="card"><h2>Settings</h2>
+<label>Text size</label><select id="fs" onchange="setFs(this.value)"><option value="14px">Small</option><option value="15px" selected>Normal</option><option value="17px">Large</option><option value="19px">Extra large</option></select>
+<label>Log speed</label><select id="speed"><option value="220">Slow</option><option value="110" selected>Normal</option><option value="40">Fast</option></select>
+<button class="btn ghost" onclick="resetAll()">Reset everything</button>
+<p class="muted">Settings stay in this page only. No data leaves your device.</p></div>
+</section>
+
+<footer>© 2026 Joel Garland / Xgo — All Rights Reserved.<br>Defensive / educational demo. No real downloads, shell, or network access.</footer>
+</div>
+<script>
+var PKGS=[
+{n:"python3-typer",v:"0.20.0-1",s:"38.7 kB",c:"Python",d:"Build command-line interfaces from type hints.",risk:"Low — common library, check version matches your release."},
+{n:"python3-rich-rst",v:"1.3.2+dfsg-2",s:"14.8 kB",c:"Python",d:"Render reStructuredText with Rich formatting.",risk:"Low."},
+{n:"python3-authlib",v:"1.7.2-1",s:"129 kB",c:"Python",d:"Authentication / OAuth library.",risk:"Medium — auth code, keep updated for security fixes."},
+{n:"python3-cloudpickle",v:"3.1.2-1",s:"26.8 kB",c:"Python",d:"Serialise Python objects.",risk:"Medium — never unpickle untrusted data."},
+{n:"python3-opentelemetry-api",v:"1.41.0-2",s:"64.4 kB",c:"Python",d:"Telemetry / tracing API.",risk:"Low — check what data apps send."},
+{n:"python3-cachetools",v:"7.0.1-1",s:"16.5 kB",c:"Python",d:"Caching utilities.",risk:"Low."},
+{n:"python3-joserfc",v:"1.6.8-1",s:"47.4 kB",c:"Python",d:"JOSE / JWT library.",risk:"Medium — token handling, keep updated."},
+{n:"ufw",v:"0.36.2-9",s:"160 kB",c:"Security (defensive)",d:"Uncomplicated Firewall — defensive host firewall.",risk:"Low — review rules before enabling."},
+{n:"clamav",v:"1.4.3+dfsg-1",s:"1.2 MB",c:"Security (defensive)",d:"Open-source antivirus scanner.",risk:"Low — keep signatures updated."},
+{n:"fail2ban",v:"1.1.0-8",s:"420 kB",c:"Security (defensive)",d:"Ban IPs after repeated failed logins (defensive).",risk:"Low — don't lock yourself out."},
+{n:"htop",v:"3.4.1-5",s:"180 kB",c:"System",d:"Interactive process viewer.",risk:"Low."},
+{n:"curl",v:"8.14.1-2",s:"280 kB",c:"Network (defensive)",d:"Transfer data with URLs; check TLS certs by default.",risk:"Low — never use -k blindly."},
+{n:"openssl",v:"3.5.1-1",s:"1.4 MB",c:"Security (defensive)",d:"TLS / crypto toolkit.",risk:"High importance — patch promptly."},
+{n:"git",v:"2.47.2-1",s:"3.1 MB",c:"System",d:"Version control.",risk:"Low — check repo sources you clone."}];
+var CHECKS=[
+["Official repos only","My sources are only my distro's official mirrors."],
+["Signatures verified","I never ignore signature / authentication errors."],
+["Read the install list","I check what will be installed, upgraded and removed."],
+["Backup or snapshot","I back up / snapshot before big upgrades."],
+["One release only","I don't mix repos from other releases/distros."],
+["Update regularly","I install security updates promptly."],
+["Remove unused packages","I clean up packages I no longer need."],
+["Check disk space","I make sure there's room before upgrading."]];
+var QUIZ=[
+{q:"A log line ends [38.7 kB]. What is that?",o:["Download size","Your password","CPU speed"],a:0},
+{q:"apt says signature verification failed. You should…",o:["Install anyway","Stop and check official sources","Add trusted=yes"],a:1},
+{q:"Safest place to get packages?",o:["Random blog repo","Official distro repositories","A chat link"],a:1},
+{q:"Mixing another distro's repos usually…",o:["Breaks dependencies","Makes it faster","Is required"],a:0},
+{q:"Before a big upgrade, best first step?",o:["Delete backups","Backup / snapshot","Ignore the install list"],a:1}];
+var pages=[].slice.call(document.querySelectorAll('.page')),rail=document.getElementById('rail'),cur=0,timer=null,answered={};
+pages.forEach(function(p,i){var b=document.createElement('button');b.textContent=p.dataset.icon;b.title=p.dataset.title;b.setAttribute('aria-label',p.dataset.title);b.onclick=function(){go(i)};rail.appendChild(b)});
+function go(i){cur=i;pages.forEach(function(p,j){p.classList.toggle('on',j===i)});[].slice.call(rail.children).forEach(function(b,j){b.classList.toggle('on',j===i)});window.scrollTo(0,0)}
+function logLines(){return PKGS.slice(0,12).map(function(p,i){return "Get:"+(i+1)+" http://kali.download/kali kali-rolling/main amd64 "+p.n+" all "+p.v+" ["+p.s+"]"})}
+function runLog(){clearInterval(timer);var t=document.getElementById('term'),lines=logLines(),i=0,speed=+document.getElementById('speed').value;
+t.innerHTML='<span class="p">user@linux:~/Desktop/NewTools$</span> <span class="c">apt update  # SIMULATED — demo data, nothing downloading</span>\n';
+document.getElementById('runBtn').disabled=true;
+timer=setInterval(function(){if(i<lines.length){t.innerHTML+=lines[i]+"\n";i++;document.getElementById('logBar').style.width=Math.round(i/lines.length*100)+"%";document.getElementById('logStatus').textContent="Simulating… "+i+" / "+lines.length+" (demo)";t.scrollTop=t.scrollHeight}
+else{clearInterval(timer);t.innerHTML+='<span class="a">Fetched demo data only — no real download happened.</span>';document.getElementById('logStatus').textContent="Done — simulated only.";document.getElementById('runBtn').disabled=false}},speed)}
+function clearLog(){clearInterval(timer);document.getElementById('term').innerHTML='<span class="p">user@linux:~/Desktop/NewTools$</span> <span class="c"># cleared — demo</span>';document.getElementById('logBar').style.width="0";document.getElementById('logStatus').textContent="Ready.";document.getElementById('runBtn').disabled=false}
+function renderPkgs(){var q=document.getElementById('q').value.toLowerCase(),c=document.getElementById('cat').value,list=PKGS.filter(function(p){return(!q||p.n.indexOf(q)>-1||p.d.toLowerCase().indexOf(q)>-1)&&(!c||p.c===c)});
+document.getElementById('pkgCount').textContent=list.length+" demo package(s) — demo data, not a live repo.";
+document.getElementById('pkgList').innerHTML=list.map(function(p){return '<button class="pkg" onclick="showPkg(\''+p.n+'\')"><b>'+p.n+'</b> '+p.v+' · '+p.s+'<small>'+p.c+' — '+p.d+'</small></button>'}).join('')||'<p class="muted">No demo packages match.</p>'}
+function showPkg(n){var p=PKGS.filter(function(x){return x.n===n})[0];if(!p)return;
+document.getElementById('pkgDetail').innerHTML="<h2>"+p.n+"</h2><p><b>Version:</b> "+p.v+"<br><b>Size:</b> "+p.s+"<br><b>Category:</b> "+p.c+"</p><p>"+p.d+"</p><div class='warn'><b>Safety note:</b> "+p.risk+"</div><p class='muted'>Demo detail only — check your distro's official package page for real info.</p>"}
+function renderChecks(){document.getElementById('checks').innerHTML=CHECKS.map(function(c,i){return '<label class="check" id="chk'+i+'"><input type="checkbox" onchange="score()"><span><b>'+c[0]+'</b><small>'+c[1]+'</small></span></label>'}).join('');score()}
+function score(){var boxes=[].slice.call(document.querySelectorAll('#checks input')),done=boxes.filter(function(b){return b.checked}).length,pct=Math.round(done/boxes.length*100);
+boxes.forEach(function(b,i){document.getElementById('chk'+i).classList.toggle('done',b.checked)});
+document.getElementById('score').textContent=pct+"%";document.getElementById('scoreBar').style.width=pct+"%";
+document.getElementById('scoreMsg').textContent=pct===100?"Excellent — safe-update habits locked in.":pct>=60?"Good — a few habits left to lock in.":pct>0?"Start made — official repos + signatures first.":"Tick what you already do.";return pct}
+function resetChecks(){renderChecks()}
+function renderQuiz(){document.getElementById('quiz').innerHTML=QUIZ.map(function(q,i){return "<h3>"+(i+1)+". "+q.q+"</h3>"+q.o.map(function(o,j){return '<button class="opt" id="q'+i+'o'+j+'" onclick="answer('+i+','+j+')">'+o+'</button>'}).join('')}).join('')}
+function answer(i,j){if(answered[i]!==undefined)return;answered[i]=j;var right=QUIZ[i].a;
+document.getElementById('q'+i+'o'+j).classList.add(j===right?'right':'wrong');
+if(j!==right)document.getElementById('q'+i+'o'+right).classList.add('right');
+var s=Object.keys(answered).filter(function(k){return answered[k]===QUIZ[k].a}).length;
+document.getElementById('quizScore').textContent="Score: "+s+" / "+QUIZ.length}
+function resetQuiz(){answered={};document.getElementById('quizScore').textContent="Score: 0 / "+QUIZ.length;renderQuiz()}
+function buildReport(){var pct=score(),s=Object.keys(answered).filter(function(k){return answered[k]===QUIZ[k].a}).length;
+document.getElementById('report').innerHTML="<p><b>Xgo Linux Package Checker v1000.0 — demo report</b></p><p>Safe-update checklist: <b>"+pct+"%</b><br>Quiz: <b>"+s+" / "+QUIZ.length+"</b><br>Demo packages in catalogue: <b>"+PKGS.length+"</b></p><p class='muted'>Educational demo only. No real system was checked, no downloads happened. © 2026 Joel Garland / Xgo.</p>"}
+function setFs(v){document.documentElement.style.setProperty('--fs',v)}
+function resetAll(){clearLog();document.getElementById('q').value="";document.getElementById('cat').value="";renderPkgs();resetChecks();resetQuiz();document.getElementById('report').innerHTML="";go(0)}
+renderPkgs();renderChecks();renderQuiz();go(0);
+</script>
+</body>
+</html>
